@@ -234,14 +234,19 @@ papers, none of them labelled by hand; a sheet made with another parser is rejec
 |---|---|
 | `selection.csv` | `member, arxiv_id, bib_source, n_entries, n_refs`: the 20 publications labelled by hand |
 | `todo/<member>/<fid>.csv`, `<fid>_refs.csv` | the empty sheets, and every arXiv reference of the publication with its link |
-| `manual/<fid>.csv` | a filled sheet: `ref_arxiv_id` (**empty = no match**), `confidence` (`sure` / `unsure`), `note`, `labeler`, plus the read-only columns of the sheet |
+| `manual/<fid>.csv` | a filled sheet: `ref_arxiv_id` (**`0` or empty = no match**), `confidence` (`sure` / `unsure`), `note`, `labeler`, plus the read-only columns of the sheet |
+| `manual_old/<fid>.csv` | sheets of replaced publications: not used as labels, and still excluded from the automatic labels |
 | `auto/auto_labels.parquet` | `arxiv_id, citation_key, ref_arxiv_id` (null = no match), `rule`, `score` |
 | `split.json` | `{"seed": 42, "test": {"manual": [4 ids], "auto": [4 ids]}, "valid": {...}}`; every other labelled publication is train |
 | `labels.parquet` | both kinds together (`source` = `manual` / `auto`), read by `22_features` |
 
 ### Manual labels
-- Each member labels 5 publications of their own ID range: 20–60 entries, at least 10 arXiv references,
-  2 of the 5 with `\bibitem` lists and 3 with `.bib` files (`pick_manual`, seed 42). **Every entry** is labelled.
+- Each member labels 5 publications of their own ID range, picked with seed 42 (`pick_manual`: 2 of the 5
+  with `\bibitem` lists and 3 with `.bib` files when the pool allows). **Every entry** is labelled. A label is a
+  **matched pair** (teacher QA, Milestone 3, question 4), and each publication needs at least 20 of them: one
+  with fewer is replaced. The pool now asks for 20–60 entries and at least 30 arXiv references
+  (`MANUAL_POOL`; it was 10 for the first picks). The 20 publications in the final labels have 26–57 entries
+  and 21–46 arXiv references.
 - The sheet shows the entry (title, 3 authors, year, venue) and 3 hints: the references with the closest
   title. Hints are not labels, and the automatic label is never shown, so the manual labels measure the
   automatic matcher independently.
@@ -249,8 +254,8 @@ papers, none of them labelled by hand; a sheet made with another parser is rejec
   subtitle); another paper of the same authors, a book, a website, software or a dataset with no arXiv
   reference is no match; one reference matches at most one entry; when unsure, `confidence = unsure` and a `note`.
 - `validate_labels()` checks every sheet: each entry exactly once, keys still in `entries`, references of
-  the same publication only, the parser version, at least 20 entries per publication, 5 publications per
-  member, 400 entries for the group (100 per member on average). It also repairs what a spreadsheet changes (`2504.1` → `2504.10000`, a key
+  the same publication only, the parser version, at least 20 matched pairs per publication, 5 publications per
+  member, 400 matched pairs for the group (100 per member on average). It also repairs what a spreadsheet changes (`2504.1` → `2504.10000`, a key
   turned into a date, recovered from its position and title); `h1`/`h2`/`h3` may be typed for a hint.
 
 ### Automatic labels
@@ -266,21 +271,22 @@ Rules tried in order, the first that fires gives the label:
 
 They are applied to every entry of a seeded 25% of the eligible publications outside the manual pool, raised
 when needed so that it covers at least 10% of **all** publications outside the manual pool (the statement's
-minimum). `fuzzy` and `min_tokens` are chosen on the **train** manual publications only (the largest recall
+minimum), and 10% of each member's. A publication with a sheet in `manual/` or `manual_old/` never gets
+automatic labels. `fuzzy` and `min_tokens` are chosen on the **train** manual publications only (the largest recall
 with a precision of at least 95%). Precision and recall are reported on all 20 manual publications and on
 the manual test + valid publications only, which the tuning never saw.
 
-<!-- Filled from logs/m3_labels.json after the real run (26/11). -->
+<!-- From logs/m3_labels.json, run of 28 Nov (commit 8c3ee1a). -->
 | | Value |
 |---|---|
-| Manual publications / entries / share without a match | _TBD_ |
-| Automatic publications / entries, labels per rule | _TBD_ |
-| Automatic matcher parameters | _TBD_ |
-| Automatic vs manual: precision / recall / F1 (all manual; held-out test + valid) | _TBD_ |
+| Manual publications / entries / share without a match | 20 / 807 / 22.2% (628 matched pairs, 5 publications per member) |
+| Automatic publications / entries, labels per rule | 3,753 / 158,622 (18.8% of the publications outside the manual pool); 80,701 matched: `arxiv` 29,846 · `doi` 11,549 · `title_exact` 38,073 · `title_fuzzy` 1,233; no match 77,921 |
+| Automatic matcher parameters | `fuzzy = 80`, `min_tokens = 3`, `year_tol = 1` |
+| Automatic vs manual: precision / recall / F1 (all manual; held-out test + valid) | 1.000 / 0.995 / 0.998 (20 publications: 625 pairs found, 3 missed, no wrong match); 1.000 / 0.993 / 0.996 (8 publications) |
 
 ### Split
 The statement scales the split with the group size k (4 members): test and valid each get 4 manual and
-4 automatic publications, drawn with seed 42 among the publications with at least 20 labelled entries and
+4 automatic publications, drawn with seed 42 among the publications with at least 20 matched pairs and
 10 arXiv references. The manual picks are drawn before the automatic matcher is tuned, so its thresholds
 never see them; it is tuned on the 12 train manual publications.
 
@@ -365,16 +371,23 @@ for each group (`logs/figures/m3/feat_*.png`).
 
 The features marked `row_constant` (`f_has_arxiv_hint`, `f_margin`, `f_n_candidates`, `f_n_cites`,
 `f_venue_arxiv`) have one value per entry. They cannot rank candidates on their own; they tell the model
-how much to trust the other features. `f_pos_diff` is kept only if its AUC is at least 0.55.
+how much to trust the other features. `f_pos_diff` is experimental: we call it useful only if its AUC is at
+least 0.55.
 
-<!-- Filled from feature_findings() after the real run (26/11). -->
+<!-- From logs/m3_feature_report.csv and logs/m3_cleaning_report.csv, run of 28 Nov. -->
+Measured on all labelled pairs (train, valid and test; almost all are automatic labels). AUC and MRR@5
+(`skip`) are those of one feature used alone.
+
 | Question | Answer |
 |---|---|
-| Entries that give their arXiv id | _TBD_ |
-| Title similarity of true pairs (`f_title_ratio` median, share ≥ 0.9) | _TBD_ |
-| Year difference of true pairs (0 / 1 / 2 / 3+) | _TBD_ |
-| `\bibitem` entries without a title, and `f_raw_tfidf` on them | _TBD_ |
-| Is `f_pos_diff` useful (AUC) | _TBD_ |
+| Entries that give their arXiv id | 24.8% of all entries (`bib` 27.0%, `bibitem` 12.4%); on 37.0% of the true pairs the id equals the reference's, on no negative pair (rounded) |
+| Title similarity of true pairs (`f_title_ratio`) | mean 0.991 against 0.394 on negative pairs; AUC 0.994, MRR@5 0.994 |
+| Year difference of true pairs (`f_year_diff`) | mean 0.51 years against 6.61 on negative pairs; AUC 0.861 (smaller is better) |
+| `\bibitem` entries without a title, and `f_raw_tfidf` | 3.9% of the `bibitem` entries (`bib` 0.3%); over all labelled entries `f_raw_tfidf` has AUC 0.998, MRR@5 0.996 (not measured on the untitled entries alone) |
+| Is `f_pos_diff` useful (AUC) | no: AUC 0.514. It stays in the feature list of `logreg` and `ranker`; the chosen `baseline` does not use it |
+
+The automatic labels come from identifier and title rules, so identifier and title features are favoured on
+them by construction. The manual publications are reported separately below.
 
 ### Model (`23_model`)
 | Scorer | Description |
@@ -383,21 +396,25 @@ how much to trust the other features. `f_pos_diff` is kept only if its AUC is at
 | `logreg` | pointwise `StandardScaler` + `LogisticRegression(class_weight="balanced")`, `C ∈ {0.1, 1, 10}` |
 | `ranker` | listwise `LGBMRanker(objective="lambdarank")`, one group per entry, `num_leaves ∈ {15, 31}`, learning rate 0.05, up to 500 trees with early stopping on valid (fallback `HistGradientBoostingClassifier`) |
 
-- **Sample weights**: a manual entry weighs 1, 3 or 5 times an automatic one (tried in the grid).
+- **Sample weights**: a manual entry weighs 1, 3 or 5 times an automatic one in the `logreg` grid, 1 or 3 in
+  the `ranker` grid.
 - **Model choice**: every configuration gets two scores, the MRR@5 of a 5-fold `GroupKFold` by
   publication on train (a publication is never in both the training and the held-out fold) and the MRR@5
   on valid. We choose the configuration with the best mean of the two, because two valid publications
-  alone give a noisy score. On a tie, the simpler model is kept.
+  alone give a noisy score. On an exact tie, the configuration listed first (the simpler one) is kept.
 - **Out-of-fold train predictions**: each train publication is ranked by a model that never saw it.
 - **Post-processing**: two steps, each of which can be switched off for the ablation.
   1. A cell with an equal arXiv id is always rank 1.
   2. Inside each paper, a one-to-one assignment (Hungarian, `scipy.optimize.linear_sum_assignment`) is
      run on paper-normalized scores. The assigned reference moves to rank 1 when its score is at least
      `τ ×` the best score of its row; `τ` is tuned on valid.
-- **Metric**: `MRR@5 = (1/|Q|) Σ 1/rank_i`, with 0 when the true reference is not in the top 5. We report
-  two modes until the teacher confirms which one is official:
-  - `zero`, the statement's wording: an entry without a true reference counts in `|Q|` with score 0;
-  - `skip`: only entries that have a true reference are counted.
+- **Metric**: `MRR@5 = (1/|Q|) Σ 1/rank_i`, with 0 when the true reference is not in the top 5. Two modes:
+  - `skip`, the main one: `Q` holds only the entries that have a true reference (teacher QA, Milestone 3,
+    question 4);
+  - `zero`, also reported: an entry without a true reference counts in `|Q|` with score 0, so its value is
+    capped by the share of entries that have one.
+
+  `predictions` holds only the entries with a true reference.
 
   Hit@1, Hit@5 and the precision and recall of "no match" detection (a threshold on the best score) are
   reported too, by partition, by label source (manual or automatic) and by `bib_source`.
@@ -405,17 +422,38 @@ how much to trust the other features. `f_pos_diff` is kept only if its AUC is at
   hierarchy features; without post-processing; with the title features only. Leave-one-publication-out
   over the manual publications gives a mean and a standard deviation.
 
-<!-- Filled from logs/m3_metrics.json after the real run (26/11). -->
+<!-- From logs/m3_metrics.json and logs/m3_model_selection.csv, run of 28 Nov (commit 8c3ee1a). -->
+Valid: 8 publications, 439 labelled entries, 318 with a true reference. Test: 8 publications, 350 entries,
+267 with a true reference. The first three rows are the best configuration of each scorer, without
+post-processing.
+
 | Model | Valid MRR@5 (zero) | Valid MRR@5 (skip) | Test MRR@5 (zero) | Test MRR@5 (skip) |
 |---|---|---|---|---|
-| baseline | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
-| logreg | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
-| ranker | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
-| chosen + post-processing | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
+| `baseline` | 0.724 | 1.000 | 0.763 | 1.000 |
+| `logreg` (`C = 0.1`, manual weight 1) | 0.724 | 1.000 | 0.763 | 1.000 |
+| `ranker` (31 leaves, manual weight 3) | 0.724 | 1.000 | 0.763 | 1.000 |
+| chosen (`baseline`) + post-processing | 0.724 | 1.000 | 0.763 | 1.000 |
+
+- **Chosen model**: `baseline`. Cross-validation on train (MRR@5 `skip`) gives 0.99998 for `baseline` and for
+  the best `logreg`, and 0.99918 for the best `ranker`; all score 1.0 on valid. `baseline` is ahead of `logreg`
+  by less than 0.000001, so the two are equal in practice, and `baseline` needs no training.
+- **Post-processing**: the assignment step did not improve valid (`τ` is empty), so the final run applies only
+  the arXiv-id rule.
+- **Why 1.0**: the candidates are only the arXiv references of the same publication (38 on average for a matched entry), and title
+  similarity alone already reaches MRR@5 0.994 on the labelled pairs. On the manual publications of valid (143
+  entries with a true reference) and test (125), Hit@1 is also 1.0.
+- **Ablation** (of the chosen `baseline`): every variant gives 1.0 on valid and test. `baseline` reads only
+  `f_arxiv_eq`, `f_doi_eq` and `f_title_tfidf_char`, so "without hierarchy" cannot change it, and "without
+  identifiers" and "title only" both leave the title score. The ablation therefore says nothing about the other
+  features.
+- **Leave-one-publication-out** over the 16 manual publications outside test: mean 1.000, standard deviation 0.
+- **No-match detection** (valid, threshold on the best score): precision 0.99 at recall 0.90. The threshold is
+  read on the same entries, so this is optimistic.
+- `predictions`: 81,329 rows.
 
 ### Running
 Both notebooks only define functions. With `RUN_TEST = True` (the default when a notebook is opened on
-its own), they run their offline tests (21 in `22`, 8 in `23`) and a demonstration on the local dev
+its own), they run their offline tests (23 in `22`, 8 in `23`) and a demonstration on the local dev
 sample. `25_run_m3` loads them with `RUN_TEST = False` and calls:
 
 ```python
