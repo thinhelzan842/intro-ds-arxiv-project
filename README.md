@@ -375,15 +375,16 @@ how much to trust the other features. `f_pos_diff` is experimental: we call it u
 least 0.55.
 
 <!-- From logs/m3_feature_report.csv and logs/m3_cleaning_report.csv, run of 28 Nov. -->
-Measured on all labelled pairs (train, valid and test; almost all are automatic labels). AUC and MRR@5
+Unless a row says "all entries" (the cleaning report, over the whole corpus), the numbers are measured on all
+labelled pairs (train, valid and test; almost all are automatic labels). AUC and MRR@5
 (`skip`) are those of one feature used alone.
 
 | Question | Answer |
 |---|---|
-| Entries that give their arXiv id | 24.8% of all entries (`bib` 27.0%, `bibitem` 12.4%); on 37.0% of the true pairs the id equals the reference's, on no negative pair (rounded) |
+| Entries that give their arXiv id | 24.8% of all 766,398 entries (`bib` 27.0%, `bibitem` 12.4%). On the labelled pairs, the id equals the reference's on 37.0% of the true pairs and on under 0.01% of the negative ones |
 | Title similarity of true pairs (`f_title_ratio`) | mean 0.991 against 0.394 on negative pairs; AUC 0.994, MRR@5 0.994 |
 | Year difference of true pairs (`f_year_diff`) | mean 0.51 years against 6.61 on negative pairs; AUC 0.861 (smaller is better) |
-| `\bibitem` entries without a title, and `f_raw_tfidf` | 3.9% of the `bibitem` entries (`bib` 0.3%); over all labelled entries `f_raw_tfidf` has AUC 0.998, MRR@5 0.996 (not measured on the untitled entries alone) |
+| `\bibitem` entries without a title, and `f_raw_tfidf` | no title: 3.9% of all 115,839 `bibitem` entries (`bib` entries: 0.3%); over the labelled pairs `f_raw_tfidf` has AUC 0.998, MRR@5 0.996 (not measured on the untitled entries alone) |
 | Is `f_pos_diff` useful (AUC) | no: AUC 0.514. It stays in the feature list of `logreg` and `ranker`; the chosen `baseline` does not use it |
 
 The automatic labels come from identifier and title rules, so identifier and title features are favoured on
@@ -414,7 +415,7 @@ them by construction. The manual publications are reported separately below.
   - `zero`, also reported: an entry without a true reference counts in `|Q|` with score 0, so its value is
     capped by the share of entries that have one.
 
-  `predictions` holds only the entries with a true reference.
+  `predictions` holds only the entries with a true reference (same teacher answer).
 
   Hit@1, Hit@5 and the precision and recall of "no match" detection (a threshold on the best score) are
   reported too, by partition, by label source (manual or automatic) and by `bib_source`.
@@ -449,7 +450,8 @@ post-processing.
 - **Leave-one-publication-out** over the 16 manual publications outside test: mean 1.000, standard deviation 0.
 - **No-match detection** (valid, threshold on the best score): precision 0.99 at recall 0.90. The threshold is
   read on the same entries, so this is optimistic.
-- `predictions`: 81,329 rows.
+- `predictions`: 81,329 rows, from 3,733 of the 3,773 labelled publications (the other 40 have no entry with a
+  true reference).
 
 ### Running
 Both notebooks only define functions. With `RUN_TEST = True` (the default when a notebook is opened on
