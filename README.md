@@ -7,16 +7,41 @@
 ## 📌 Project Overview
 This repository contains the complete codebase and pipeline for our **Introduction to Data Science** project at VNU-HCMUS. The project processes a large corpus of arXiv papers across three consecutive milestones:
 
-1. **Milestone 1 — Data Crawling:** Automated discovery of assigned arXiv paper IDs, retrieval of multi-version LaTeX source packages, figure pruning, and citation graph scraping via Semantic Scholar.
+1. **Milestone 1 — Data Crawling:** Automated discovery of assigned arXiv paper IDs, retrieval of multi-version LaTeX source packages (only `.tex` / `.bib` files are kept), and citation graph scraping via Semantic Scholar.
 2. **Milestone 2 — Hierarchical Parsing & Standardization:** Parsing LaTeX content into structured AST trees, standardizing bibliography items into BibTeX, and cross-revision deduplication.
-3. **Milestone 3 — Citation Matching Pipeline:** Machine learning models predicting citation links evaluated using **MRR (Mean Reciprocal Rank)**, published as a Hugging Face Dataset.
+3. **Milestone 3 — Reference Matching:** Matching every BibTeX entry to the arXiv references of the same paper with classical learning-to-rank models, evaluated with **MRR@5 (Mean Reciprocal Rank at 5)**, and published as one Hugging Face dataset per member.
+
+### Team (Group 10)
+| Member | Name | arXiv ID range | Milestone 3 notebooks |
+|---|---|---|---|
+| TV1 | La Anh Hào | `2603.20580` – `2603.25579` | `20_m3_data`, `25_run_m3`, `26_export_hf` |
+| TV2 | Võ Nguyễn Vân Anh | `2609.32834` – `2609.37833` | `21_labeling` |
+| TV3 | Lưu Minh Quân | `2605.17338` – `2605.22337` | `22_features`, `23_model` |
+| TV4 | Phạm Tấn Nhật Thịnh | `2605.07338` – `2605.12337` | `24_analysis`, report, poster |
+
+"Member *n*" in the notebooks and below is TV*n*. Each member owns 5,000 IDs: 20,000 papers in all.
+
+### Results at a glance
+| Milestone | Result |
+|---|---|
+| 1 — Crawling | 20,000 papers, 27,035 versions; sources of 99.53% of the papers; 96.3% smaller after keeping only `.tex` / `.bib` (6.5 MB → 0.24 MB per paper); references for 99.94% of the papers (36.2 per paper, 19.2 with an arXiv id); 9.5 s per paper, peak RAM 1.1 GB, over 30 Colab sessions |
+| 2 — Parsing | parser `13.9`: all 20,000 papers, 99.97% of the 25,767 versions with LaTeX parsed |
+| 3 — Matching | 766,398 BibTeX entries vs 383,562 arXiv references; 20 manual publications (628 matched pairs) + 3,753 automatic ones (80,701 pairs); **test MRR@5 = 1.0000** (8 publications, 267 entries); 23/23 requirement checks pass |
+
+MRR@5 saturates because matched entries almost always carry an arXiv id, a DOI or a near-verbatim title,
+among about 20 candidates per paper: even the title-only ablation reaches 1.0. The harder part is deciding
+that an entry has **no** arXiv reference (precision 0.991, recall 0.901 on valid); see the report, chapter 2.4.
 
 ---
 
 ## 🔗 Important Links
-* **Report (GitHub Pages):** [View Milestone 1 Report](https://harkone22-12.github.io/Arxiv-report/) (source: <https://github.com/Harkone22-12/Arxiv-report>)
-* **Hugging Face Dataset:** to be published in Milestone 3
-* **Course Lab Book:** [HCMUS Intro DS Lab Book](https://hcmus-cs-ta.github.io/lab-book/intro-ds/statement/crawling/)
+* **Report (GitHub Pages, Milestones 1–3):** <https://harkone22-12.github.io/Arxiv-report/> (MyST source: <https://github.com/Harkone22-12/Arxiv-report>)
+* **Hugging Face datasets** (one per member, six Parquet tables each):
+  [TV1](https://huggingface.co/datasets/Harkone2212/NMKHDL-Group10-LaAnhHao-24127361) ·
+  [TV2](https://huggingface.co/datasets/jenia3003/NMKHDL-Group10-VanAnh-24127016) ·
+  [TV3](https://huggingface.co/datasets/quanluuhf/NMKHDL-Group10-Quan-24127223) ·
+  [TV4](https://huggingface.co/datasets/thinhelzan842/NMKHDL-Group10-Thinh-24127244)
+* **Course Lab Book:** [crawling](https://hcmus-cs-ta.github.io/lab-book/intro-ds/statement/crawling/) · [matching](https://hcmus-cs-ta.github.io/lab-book/intro-ds/statement/matching/)
 
 ---
 
@@ -34,6 +59,19 @@ cd intro-ds-arxiv-project
 pip install -r src/requirements.txt
 ```
 
+### 3. Reproducing the whole project
+Every run notebook clones the repository in its first cell, mounts Google Drive and works in
+`MyDrive/arxiv-project/` (raw sources, Parquet tables, labels and logs live there, never in git). In order:
+
+| Step | Notebook | Runtime |
+|---|---|---|
+| M1 crawl | `05_run_pipeline` (+ `07_run_references` on a second account, `09_repair_missing_sources` once) | ~53 h over 30 CPU sessions |
+| M2 parsing | `15_run_parsing` | several CPU sessions, resumable |
+| M3 labels → model → checks → export | `25_run_m3` after the 20 manual sheets are in `labels/manual/` | ~1.8 h (6,623 s on 28 Nov; the model step 67 min) |
+| HF upload | `26_export_hf` with `UPLOAD_MEMBER` = your own member | minutes |
+
+All notebooks run on a CPU-only runtime; random seed 42 everywhere.
+
 ---
 
 ## 🚀 Execution Guide (Milestone 1)
@@ -49,8 +87,15 @@ src/
 ├── 04_monitor.ipynb         # Member 4: Performance monitoring, metrics & statistics helpers
 ├── 05_run_pipeline.ipynb    # End-to-end execution pipeline with auto-resume capability
 ├── 06_test_100_versions.ipynb   # Test: real pipeline on the first 100 source versions (~5 min)
-└── 07_run_references.ipynb  # Optional: references on a teammate's Colab, exported as one zip
+├── 07_run_references.ipynb  # Optional: references on a teammate's Colab, exported as one zip
+└── 09_repair_missing_sources.ipynb  # Run once: download again versions whose files never reached Drive
 ```
+
+`09_repair_missing_sources.ipynb` was run once before the Milestone 2 parsing. A check on 11 Nov found
+1,273 versions (1,104 papers) with an `ok` receipt but no `data/raw/<id>/vN/` folder on Drive (a Colab
+session ended before Drive finished syncing). It finds every such version, downloads it again with
+`download_sources` (same 3 s rate limit) and keeps its own state in `state/download_repair/`, so the
+Milestone 1 receipts and logs are not touched.
 
 `06_test_100_versions.ipynb` runs `05_run_pipeline.ipynb` with
 `TEST_VERSIONS = 100`: only the first assigned IDs (up to 100 source
@@ -69,12 +114,12 @@ tests are in `02_download.ipynb`. Open the notebooks (`01_discovery.ipynb`, `03_
 `04_monitor.ipynb`) in JupyterLab / VS Code / Colab to run their quick tests.
 
 ### Running on Google Colab
-Step-by-step guide (Vietnamese) for the teammate keeping the Colab crawl running: [`HUONG_DAN_COLAB.md`](HUONG_DAN_COLAB.md).
+Step-by-step guide (Vietnamese) for the teammate keeping the Colab crawl running: [`HUONG_DAN_COLAB.md` on branch `VA`](https://github.com/thinhelzan842/intro-ds-arxiv-project/blob/VA/HUONG_DAN_COLAB.md) (Milestone 1 only).
 
 When running on Google Colab, `00_config.ipynb` automatically mounts Google Drive (`/content/drive/MyDrive/arxiv-project`) so that data and execution logs persist across session disconnects.
 
-To run the crawl, open **`src/05_run_pipeline.ipynb`** from branch `VA` in a
-**CPU** runtime and run all cells. Its first cell clones or updates branch `VA`,
+To run the crawl, open **`src/05_run_pipeline.ipynb`** in a **CPU** runtime and run all cells. Its first
+cell clones or updates branch `VA` (the Milestone 1 branch; `07` does the same, `09` uses `Dedup`),
 installs dependencies and moves into `src/`; `00_config.ipynb` mounts Drive. No
 Drive folder needs to be created manually. `05_run_pipeline.ipynb` loads
 notebooks 00–04 with `%run -i` (`RUN_TEST = False`) and then:
@@ -189,15 +234,16 @@ statement, tests resume and the time limits (a stuck and a killed worker), and s
 to `MyDrive/arxiv-project/test_runs/m2_1000_papers/`.
 
 Open **`src/15_run_parsing.ipynb`** on Colab (CPU runtime) and run all cells. Its first cell clones
-branch `m2-pipeline` (`main` once merged), and it loads `00_config`, `02_download` (run lock, receipts) and
+branch `m3-labeling` (the branch with the locked parser `13.9`), and it loads `00_config`, `02_download` (run lock, receipts) and
 `13_dedup_export`. `13` loads the definitions of `10`–`12` (their demonstration cells are not run), each in
 its own namespace, and binds them to the interface of its first cell through small adapters; a function a
 notebook does not provide keeps the fallback of `13`. `15` prints which implementation each step uses;
 `TEAM_USE = ()` runs the fallback alone. Opened alone, `13` runs its offline tests (`RUN_TEST = True`).
 
-**Status (22 Nov):** every step comes from the members' notebooks (`10_parse_tree` has had `build_tree` since
-the merge of `30719c2`; parser version `13.8|10:team|11:team|12:team`). On `test_runs/1000_versions` (900
-papers, 291 versions with LaTeX): 291/291 versions parsed, about 30 s on one local CPU core.
+**Status (27 Nov, final):** every step comes from the members' notebooks (`10_parse_tree` has had
+`build_tree` since the merge of `30719c2`); parser version `13.9|10:team|11:team|12:team`, locked for
+Milestone 3. All 20,000 papers parsed: 25,767 of the 27,035 versions have LaTeX and 99.97% of them parse
+(95.28% of all versions; `logs/m2_stats.json`). `16_test_m2_1000_papers` still clones `m2-pipeline`.
 
 - `TEST_PAPERS = 100` (default) parses 100 papers spread over the four ranges plus the hard cases;
   `None` parses every paper. `WORKERS` processes parse in parallel (Drive reads are the bottleneck, try 4–8).
@@ -222,6 +268,22 @@ papers, 291 versions with LaTeX): 291/291 versions parsed, about 30 s on one loc
 
 ---
 
+## 🧱 Milestone 3 — Input tables (`20_m3_data`)
+
+Owner: Member 1. Builds the three inputs of Milestone 3 from the Milestone 1–2 outputs, in `data/m3/` on Drive
+(never committed). They are the two sides of the `m × n` matrix of each publication, and the list of publications:
+
+| File | One row per | Columns |
+|---|---|---|
+| `entries.parquet` (766,398 rows) | BibTeX entry of a publication | the 9 M2 `bibtex` columns + `bib_source` (`bib` / `bibitem`), `position` in the bibliography, `n_cites`, `context` (up to 10 citing sentences from M2 `elements`), `sections` |
+| `refs.parquet` (383,562 rows) | arXiv-keyed reference of a publication | the 6 M1 `references` columns + `ref_year`, `ref_doi`, `ref_venue`, `ref_position` |
+| `pubs.parquet` (20,000 rows; 15,040 eligible) | publication of the four ranges | `arxiv_id, member, n_entries, n_refs, eligible, parser_version`, `bib_source`, `s2_status`, `m2_status`, ... |
+
+Only data made with the locked parser (`M3_PARSER_VERSION = 13.9`) are accepted; `build_m3_data()` writes nothing
+when the tables are already up to date. `arxiv_id` is written with a dot (`2609.32834`); a folder id is `2609-32834`.
+
+---
+
 ## 🏷️ Milestone 3 — Labels (`21_labeling`)
 
 A labelled BibTeX entry matches **one** arXiv reference of the same publication, or none. Labels are keyed
@@ -240,8 +302,14 @@ papers, none of them labelled by hand; a sheet made with another parser is rejec
 | `labels.parquet` | both kinds together (`source` = `manual` / `auto`), read by `22_features` |
 
 ### Manual labels
+- A **label is a matched pair** (entry, reference) (teacher's Q&A, Milestone 3 #4): an entry without a
+  matching arXiv reference is labelled "no match", but it is not a label for the quotas, has no row in
+  `predictions` and is not in the MRR.
 - Each member labels 5 publications of their own ID range: 20–60 entries, at least 10 arXiv references,
   2 of the 5 with `\bibitem` lists and 3 with `.bib` files (`pick_manual`, seed 42). **Every entry** is labelled.
+  Ten first picks were replaced (REVTeX lists unreadable before parser 13.9, or fewer than 20 matched pairs),
+  so the final set has 11 `.bib` and 9 `\bibitem` publications. The replaced sheets are kept in
+  `labels/manual_old/` and are never labelled automatically either.
 - The sheet shows the entry (title, 3 authors, year, venue) and 3 hints: the references with the closest
   title. Hints are not labels, and the automatic label is never shown, so the manual labels measure the
   automatic matcher independently.
@@ -249,8 +317,8 @@ papers, none of them labelled by hand; a sheet made with another parser is rejec
   subtitle); another paper of the same authors, a book, a website, software or a dataset with no arXiv
   reference is no match; one reference matches at most one entry; when unsure, `confidence = unsure` and a `note`.
 - `validate_labels()` checks every sheet: each entry exactly once, keys still in `entries`, references of
-  the same publication only, the parser version, at least 20 entries per publication, 5 publications per
-  member, 400 entries for the group (100 per member on average). It also repairs what a spreadsheet changes (`2504.1` → `2504.10000`, a key
+  the same publication only, the parser version, at least 20 **matched pairs** per publication, 5 publications
+  per member, 400 matched pairs for the group (`100·k`, k = 4). It also repairs what a spreadsheet changes (`2504.1` → `2504.10000`, a key
   turned into a date, recovered from its position and title); `h1`/`h2`/`h3` may be typed for a hint.
 
 ### Automatic labels
@@ -265,23 +333,31 @@ Rules tried in order, the first that fires gives the label:
 6. otherwise no match.
 
 They are applied to every entry of a seeded 25% of the eligible publications outside the manual pool, raised
-when needed so that it covers at least 10% of **all** publications outside the manual pool (the statement's
-minimum). `fuzzy` and `min_tokens` are chosen on the **train** manual publications only (the largest recall
+when needed so that it covers at least 10% of **each member's** publications outside the manual pool (the
+statement's minimum). `fuzzy` and `min_tokens` are chosen on the **train** manual publications only (the largest recall
 with a precision of at least 95%). Precision and recall are reported on all 20 manual publications and on
 the manual test + valid publications only, which the tuning never saw.
 
-<!-- Filled from logs/m3_labels.json after the real run (26/11). -->
+Results of the run of 28 Nov (`logs/m3_labels.json`):
+
 | | Value |
 |---|---|
-| Manual publications / entries / share without a match | _TBD_ |
-| Automatic publications / entries, labels per rule | _TBD_ |
-| Automatic matcher parameters | _TBD_ |
-| Automatic vs manual: precision / recall / F1 (all manual; held-out test + valid) | _TBD_ |
+| Manual publications / entries / matched pairs / share without a match | 20 (5 per member) / 807 / **628** (at least 21 per publication) / 22.2%; 1 entry `unsure` |
+| Automatic publications / entries / matched pairs | 3,753 (18.8% of the 19,980 non-manual publications; 17.6%–20.3% per member) / 158,622 / 80,701 |
+| Automatic labels per rule | `title_exact` 38,073 · `arxiv` 29,846 · `doi` 11,549 · `title_fuzzy` 1,233 · no match 77,921 |
+| Automatic matcher parameters | `fuzzy = 80`, `min_tokens = 3`, `year_tol = 1` (train manual: precision 1.0000, recall 0.9972) |
+| Automatic vs manual: precision / recall / F1 | all 20 manual: 1.0000 / 0.9952 / 0.9976 (3 missed pairs, 0 wrong); held-out test + valid (8): 1.0000 / 0.9925 / 0.9963 |
 
 ### Split
 The statement scales the split with the group size k (4 members): test and valid each get 4 manual and
-4 automatic publications, drawn with seed 42 among the publications with at least 20 labelled entries and
-10 arXiv references. The manual picks are drawn before the automatic matcher is tuned, so its thresholds
+4 automatic publications, drawn with seed 42 among the publications with at least 20 matched pairs and
+10 arXiv references.
+
+| Partition | Manual | Automatic | Labelled entries | Matched pairs |
+|---|---:|---:|---:|---:|
+| train | 12 | 3,745 | 158,640 | 80,744 |
+| valid | 4 | 4 | 439 | 318 |
+| test | 4 | 4 | 350 | 267 | The manual picks are drawn before the automatic matcher is tuned, so its thresholds
 never see them; it is tuned on the 12 train manual publications.
 
 ### Running
@@ -294,7 +370,7 @@ result = run_labeling()               # after labelling (25_run_m3): checks, spl
 
 ## 🎯 Milestone 3 — Features and Model (`22_features`, `23_model`)
 
-Owner: Member 3. The labels (`21_labeling`) and the data preparation (`20_m3_data`) have their own sections.
+Owner: Member 3. The input tables (`20_m3_data`) and the labels (`21_labeling`) have their own sections above.
 
 ### Problem framing
 For each publication, every BibTeX entry (M2 `bibtex` table, `m` entries) is matched against the
@@ -363,18 +439,22 @@ and on negative pairs, its AUC when used alone, and the MRR@5 of ranking by that
 them to `logs/m3_feature_report.csv`. `plot_feature_histograms()` draws positive vs negative histograms
 for each group (`logs/figures/m3/feat_*.png`).
 
-The features marked `row_constant` (`f_has_arxiv_hint`, `f_margin`, `f_n_candidates`, `f_n_cites`,
-`f_venue_arxiv`) have one value per entry. They cannot rank candidates on their own; they tell the model
-how much to trust the other features. `f_pos_diff` is kept only if its AUC is at least 0.55.
+The six features flagged `row_constant` in `m3_feature_report.csv` (`f_has_arxiv_hint`, `f_year_missing`,
+`f_venue_arxiv`, `f_margin`, `f_n_candidates`, `f_n_cites`) are constant across the candidates of an entry.
+They cannot rank candidates on their own; they tell the model how much to trust the other features.
+`feature_findings()` marks `f_pos_diff` as useful only if its AUC is at least 0.55.
 
-<!-- Filled from feature_findings() after the real run (26/11). -->
+Findings of the run of 28 Nov (4,821,691 candidate pairs, 1.69% positive; `logs/m3_feature_report.csv`,
+`logs/m3_cleaning_report.csv`):
+
 | Question | Answer |
 |---|---|
-| Entries that give their arXiv id | _TBD_ |
-| Title similarity of true pairs (`f_title_ratio` median, share ≥ 0.9) | _TBD_ |
-| Year difference of true pairs (0 / 1 / 2 / 3+) | _TBD_ |
-| `\bibitem` entries without a title, and `f_raw_tfidf` on them | _TBD_ |
-| Is `f_pos_diff` useful (AUC) | _TBD_ |
+| Entries that give their arXiv id | 24.8% of all entries (27.0% `.bib`, 12.4% `\bibitem`); 37.0% of the true pairs have `f_arxiv_eq = 1`, never a negative pair |
+| Title similarity of true pairs | mean `f_title_ratio` 0.991 on positives vs 0.394 on negatives (AUC 0.994) |
+| Year difference | mean `f_year_diff` 0.51 years on positives vs 6.6 on negatives (AUC 0.861) |
+| `\bibitem` entries without a title, and `f_raw_tfidf` | 3.9% of `\bibitem` entries have no title (0.3% of `.bib`); `f_raw_tfidf` is the best single feature: AUC 0.998, MRR@5 0.996 alone |
+| M2 hierarchy | `f_ctx_tfidf`: 0.158 on positives vs 0.046 on negatives, AUC 0.760 |
+| Is `f_pos_diff` useful (AUC) | no: AUC 0.514 < 0.55 (`keep_f_pos_diff = False`) |
 
 ### Model (`23_model`)
 | Scorer | Description |
@@ -386,7 +466,7 @@ how much to trust the other features. `f_pos_diff` is kept only if its AUC is at
 - **Sample weights**: a manual entry weighs 1, 3 or 5 times an automatic one (tried in the grid).
 - **Model choice**: every configuration gets two scores, the MRR@5 of a 5-fold `GroupKFold` by
   publication on train (a publication is never in both the training and the held-out fold) and the MRR@5
-  on valid. We choose the configuration with the best mean of the two, because two valid publications
+  on valid. We choose the configuration with the best mean of the two, because the 8 valid publications
   alone give a noisy score. On a tie, the simpler model is kept.
 - **Out-of-fold train predictions**: each train publication is ranked by a model that never saw it.
 - **Post-processing**: two steps, each of which can be switched off for the ablation.
@@ -394,10 +474,10 @@ how much to trust the other features. `f_pos_diff` is kept only if its AUC is at
   2. Inside each paper, a one-to-one assignment (Hungarian, `scipy.optimize.linear_sum_assignment`) is
      run on paper-normalized scores. The assigned reference moves to rank 1 when its score is at least
      `τ ×` the best score of its row; `τ` is tuned on valid.
-- **Metric**: `MRR@5 = (1/|Q|) Σ 1/rank_i`, with 0 when the true reference is not in the top 5. We report
-  two modes until the teacher confirms which one is official:
-  - `zero`, the statement's wording: an entry without a true reference counts in `|Q|` with score 0;
-  - `skip`: only entries that have a true reference are counted.
+- **Metric**: `MRR@5 = (1/|Q|) Σ 1/rank_i`, with 0 when the true reference is not in the top 5. The
+  official mode is **`skip`** (`nil_mode_main = "skip"`, teacher's Q&A, Milestone 3 #4): `Q` holds only the
+  entries that have a true reference. `zero` (an entry without a true reference counts in `|Q|` with
+  score 0) is logged as a diagnostic; it is bounded by the share of entries that have a true reference.
 
   Hit@1, Hit@5 and the precision and recall of "no match" detection (a threshold on the best score) are
   reported too, by partition, by label source (manual or automatic) and by `bib_source`.
@@ -405,17 +485,27 @@ how much to trust the other features. `f_pos_diff` is kept only if its AUC is at
   hierarchy features; without post-processing; with the title features only. Leave-one-publication-out
   over the manual publications gives a mean and a standard deviation.
 
-<!-- Filled from logs/m3_metrics.json after the real run (26/11). -->
-| Model | Valid MRR@5 (zero) | Valid MRR@5 (skip) | Test MRR@5 (zero) | Test MRR@5 (skip) |
-|---|---|---|---|---|
-| baseline | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
-| logreg | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
-| ranker | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
-| chosen + post-processing | _TBD_ | _TBD_ | _TBD_ | _TBD_ |
+Results of the run of 28 Nov (`logs/m3_metrics.json`, `logs/m3_model_selection.csv`). Valid has 8
+publications (318 of 439 entries with a true reference), test 8 (267 of 350):
+
+| Model (best configuration) | 5-fold CV MRR@5 | Valid MRR@5 (skip) | Test MRR@5 (skip) | Valid / test (zero) | Time |
+|---|---|---|---|---|---|
+| **baseline** (chosen) | 0.99998 | **1.0000** | **1.0000** | 0.7244 / 0.7629 | 31.8 s |
+| logreg (`C = 0.1`, manual weight 1) | 0.99998 | 1.0000 | 1.0000 | 0.7244 / 0.7629 | 244 s |
+| ranker (`num_leaves = 31`, manual weight 3) | 0.99918 | 1.0000 | 1.0000 | 0.7244 / 0.7629 | 343 s |
+
+- All 14 configurations (1 baseline, 9 logreg, 4 ranker) reach valid MRR@5 = 1.0000 (CV 0.99898–0.99998); `baseline` has the best
+  `choice_score` (0.999991) and is the fastest, so it is chosen. Tuning `τ` gives no gain: `tau = None`.
+- Train out-of-fold (3,757 publications, 80,744 entries): MRR@5 0.99998, Hit@1 0.99996, Hit@5 1.0000.
+  Test is 1.0000 for every slice (manual, automatic, `.bib`, `\bibitem`).
+- Ablation (full, no identifiers, no hierarchy, no post-processing, title only): 1.0000 on valid and test.
+  Leave-one-publication-out over 16 manual publications: 1.0000 ± 0.0000.
+- "No match" detection on valid (27.6% of entries have no true reference): precision 0.991, recall 0.901
+  when 25.1% of entries are called "no match".
 
 ### Running
 Both notebooks only define functions. With `RUN_TEST = True` (the default when a notebook is opened on
-its own), they run their offline tests (21 in `22`, 8 in `23`) and a demonstration on the local dev
+its own), they run their offline tests (23 in `22`, 8 in `23`) and a demonstration on the local dev
 sample. `25_run_m3` loads them with `RUN_TEST = False` and calls:
 
 ```python
@@ -448,21 +538,62 @@ has one `configs` entry per table.
    ranges = source rows, writes `logs/hf_export.json` and checks every folder (`check_export`). After a new
    `23_model` run, `EXPORT_TABLES = ("predictions",)` rebuilds only that table.
 2. **Upload** (each member, in their own Colab): add a *write* `HF_TOKEN` to Colab Secrets, set
-   `UPLOAD_MEMBER = "TV3"` (your own) and run all. The folder is checked, uploaded to
-   `<hf-user>/khdl-arxiv-<range>`, then read back with `load_dataset(..., streaming=True)`. Paste the
-   printed link on Moodle.
+   `UPLOAD_MEMBER = "TV3"` (your own) and run all. The folder is checked, uploaded to `HF_REPO_ID`
+   (default `<hf-user>/khdl-arxiv-<range>`; the group used `NMKHDL-Group10-<Name>-<student id>`), then read
+   back with `load_dataset(..., streaming=True)`. Paste the printed link on Moodle.
+
+Published datasets (5,000 papers each; configs `papers`, `references`, `elements`, `hierarchy`, `bibtex`,
+`predictions`; 0 rows outside the four ranges):
+
+| Member | Dataset |
+|---|---|
+| TV1 | <https://huggingface.co/datasets/Harkone2212/NMKHDL-Group10-LaAnhHao-24127361> |
+| TV2 | <https://huggingface.co/datasets/jenia3003/NMKHDL-Group10-VanAnh-24127016> |
+| TV3 | <https://huggingface.co/datasets/quanluuhf/NMKHDL-Group10-Quan-24127223> |
+| TV4 | <https://huggingface.co/datasets/thinhelzan842/NMKHDL-Group10-Thinh-24127244> |
+
+**License.** The cards say `license: other`: the text of each paper stays under that paper's own arXiv
+license, and the datasets are shared for the Introduction to Data Science course only.
 
 Packages: `huggingface_hub`, `datasets` (in `src/requirements.txt`). `hf/` is never committed.
+
+---
+
+## 🔎 Milestone 3 — Requirement checks and full run (`24_analysis`, `25_run_m3`)
+
+**`24_analysis`** (Member 4) only reads the files written by `15` and `20`–`23`. It does not run the
+pipeline, and lists every missing input with the notebook that writes it. `check_requirements()` checks
+every number of the statement and the teacher's Q&A against those files: 5 manual publications per member
+with at least 20 matched pairs each (400 in all), automatic labels on at least 10% of each member's
+remaining publications and never on a hand-labelled one, the `k + k` test and valid split, one
+`predictions` row per entry with a true reference, MRR@5 in `skip` mode. The result goes to
+`logs/m3_requirements.json`: **23/23 PASS** on the run of 28 Nov.
+
+**`25_run_m3`** (Member 1) runs Milestone 3 end to end, on Colab, once the 20 manual sheets are in
+`labels/manual/`:
+
+| Step | Notebook | Function | Time (28 Nov) |
+|---|---|---|---:|
+| `data` | `20_m3_data` | `build_m3_data()` | 4 s (tables up to date) |
+| `labels` | `21_labeling` | `run_labeling()` | 139 s |
+| `features` | `22_features` | `run_features()` | 1,422 s |
+| `model` | `23_model` | `run_model()` | 4,020 s |
+| `analysis` | `24_analysis` | `run_analysis()` | 133 s |
+| `export` | `26_export_hf` | `export_all()`, `check_export()` | 1,039 s |
+
+`RUN_STEPS` starts the run at any step. Each run appends the commit, the parser, and the status, time and main
+numbers of every step to `logs/m3_run.json`; `stale_steps()` lists the steps whose outputs are older than
+their inputs. The upload is not a step: each member uploads their own folder with their own token.
 
 ---
 
 ## 📊 Performance Monitoring & Auditing
 The pipeline implements an auditable profiling system (`src/04_monitor.ipynb`):
 * **RAM Sampling:** Monitored via a background daemon thread utilizing `psutil` (capturing peak and average RSS memory).
-* **Disk Footprint:** Storage tracked via recursive byte counting before and after figure deletion.
+* **Disk Footprint:** Storage tracked via recursive byte counting: the size of each source archive as sent by arXiv, and the size kept after extracting only `.tex` / `.bib`.
 * **Execution Time:** Wall-clock time recorded end-to-end and broken down by sub-stages (`discovery`, `download`, `references`).
 * **Logs Generated:**
-  * `logs/papers.csv`: Per-paper status, versions, sizes before/after pruning, reference counts, and elapsed time.
+  * `logs/papers.csv`: Per-paper status, versions, sizes before/after extraction, reference counts, and elapsed time.
   * `logs/references.csv`: Detailed call log for each Semantic Scholar request.
   * `logs/performance.json`: Auditable summary of peak/avg RAM, max/final disk usage, and stage durations.
 
@@ -470,15 +601,16 @@ The pipeline implements an auditable profiling system (`src/04_monitor.ipynb`):
 
 ## 📁 Repository Structure
 ```text
-├── data/                 # Local data working directory: raw/<id>/vN/*.tex (Milestone 1),
-│                         #   parsed/<id>.json and m2/*.parquet (Milestone 2)
-├── docs/                 # Jupyter Book report source files & dynamic evaluation notebooks
-│   ├── _config.yml       # Jupyter Book configuration (execute_notebooks: force)
-│   ├── _toc.yml          # Table of contents
-│   ├── milestone1/       # Milestone 1 chapters (overview, statistics, performance)
-│   ├── milestone2/       # Milestone 2 chapters (BibTeX, parsing statistics from logs/m2_*.json)
-│   └── data/             # Summarized datasets for Jupyter Book compilation
-├── logs/                 # Execution logs (papers.csv, references.csv, performance.json)
+├── data/                 # Local data working directory (git-ignored): raw/<id>/vN/*.tex (Milestone 1),
+│                         #   parsed/<id>.json and m2/*.parquet (Milestone 2), m3/*.parquet (Milestone 3)
+├── docs/                 # OLD Jupyter Book copy of the Milestone 1–2 report; the live report (M1–M3)
+│                         #   is the MyST repository Harkone22-12/Arxiv-report
+├── logs/                 # Execution logs (git-ignored; the real ones are on Drive)
+├── poster/               # Milestone 3 A2 poster: figures.py (figures), build_poster.js -> poster_m3_A2.pptx
+├── tools/                # Local helpers (no Jupyter needed)
+│   ├── label_sheets.py       # Milestone 3: write the manual labelling sheets of a paper, check filled files
+│   ├── fetch_bib_sample.py   # Milestone 2: download a small real sample to test 12_bibtex offline
+│   └── check_bib_contract.py # Milestone 2: check that 13_dedup_export runs on top of 12_bibtex
 ├── src/                  # Pipeline notebooks & requirements
 │   ├── 00_config.ipynb
 │   ├── 01_discovery.ipynb
@@ -488,14 +620,23 @@ The pipeline implements an auditable profiling system (`src/04_monitor.ipynb`):
 │   ├── 05_run_pipeline.ipynb
 │   ├── 06_test_100_versions.ipynb
 │   ├── 07_run_references.ipynb
+│   ├── 09_repair_missing_sources.ipynb
 │   ├── 10_parse_tree.ipynb
 │   ├── 11_normalize.ipynb
 │   ├── 12_bibtex.ipynb
 │   ├── 13_dedup_export.ipynb
 │   ├── 15_run_parsing.ipynb
 │   ├── 16_test_m2_1000_papers.ipynb
+│   ├── 20_m3_data.ipynb
+│   ├── 21_labeling.ipynb
+│   ├── 22_features.ipynb
+│   ├── 23_model.ipynb
+│   ├── 24_analysis.ipynb
+│   ├── 25_run_m3.ipynb
+│   ├── 26_export_hf.ipynb
 │   └── requirements.txt
 ├── download.py           # Earlier standalone downloader (not used by the pipeline)
-├── HUONG_DAN_COLAB.md    # Colab guide (Vietnamese)
+├── KET_QUA_M2_PIPELINE.md  # Work log of the Milestone 2 pipeline fixes (Vietnamese, 18 Nov)
+├── .env.example          # S2_API_KEY, ARXIV_CONTACT (copy to .env)
 └── README.md             # Project documentation
 ```
