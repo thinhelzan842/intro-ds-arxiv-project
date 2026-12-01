@@ -333,8 +333,8 @@ Rules tried in order, the first that fires gives the label:
 6. otherwise no match.
 
 They are applied to every entry of a seeded 25% of the eligible publications outside the manual pool, raised
-when needed so that it covers at least 10% of **each member's** publications outside the manual pool (the
-statement's minimum). `fuzzy` and `min_tokens` are chosen on the **train** manual publications only (the largest recall
+when needed so that it covers at least 10% of **all** publications outside the manual pool and 10% of **each
+member's** (the statement's minimum, teacher's Q&A, Milestone 3 #4). `fuzzy` and `min_tokens` are chosen on the **train** manual publications only (the largest recall
 with a precision of at least 95%). Precision and recall are reported on all 20 manual publications and on
 the manual test + valid publications only, which the tuning never saw.
 
@@ -357,7 +357,9 @@ The statement scales the split with the group size k (4 members): test and valid
 |---|---:|---:|---:|---:|
 | train | 12 | 3,745 | 158,640 | 80,744 |
 | valid | 4 | 4 | 439 | 318 |
-| test | 4 | 4 | 350 | 267 | The manual picks are drawn before the automatic matcher is tuned, so its thresholds
+| test | 4 | 4 | 350 | 267 |
+
+The manual picks are drawn before the automatic matcher is tuned, so its thresholds
 never see them; it is tuned on the 12 train manual publications.
 
 ### Running
@@ -449,12 +451,16 @@ Findings of the run of 28 Nov (4,821,691 candidate pairs, 1.69% positive; `logs/
 
 | Question | Answer |
 |---|---|
-| Entries that give their arXiv id | 24.8% of all entries (27.0% `.bib`, 12.4% `\bibitem`); 37.0% of the true pairs have `f_arxiv_eq = 1`, never a negative pair |
+| Entries that give their arXiv id | 24.8% of all entries (27.0% `.bib`, 12.4% `\bibitem`); 37.0% of the true pairs have `f_arxiv_eq = 1`, against a mean of 0.0000 on negative pairs (4 decimals) |
 | Title similarity of true pairs | mean `f_title_ratio` 0.991 on positives vs 0.394 on negatives (AUC 0.994) |
 | Year difference | mean `f_year_diff` 0.51 years on positives vs 6.6 on negatives (AUC 0.861) |
 | `\bibitem` entries without a title, and `f_raw_tfidf` | 3.9% of `\bibitem` entries have no title (0.3% of `.bib`); `f_raw_tfidf` is the best single feature: AUC 0.998, MRR@5 0.996 alone |
 | M2 hierarchy | `f_ctx_tfidf`: 0.158 on positives vs 0.046 on negatives, AUC 0.760 |
 | Is `f_pos_diff` useful (AUC) | no: AUC 0.514 < 0.55 (`keep_f_pos_diff = False`) |
+
+Almost all labelled pairs are automatic, and the automatic labels come from identifier and title rules, so
+identifier and title features are favoured on them by construction; the manual publications are reported
+separately in the model results.
 
 ### Model (`23_model`)
 | Scorer | Description |
@@ -501,7 +507,14 @@ publications (318 of 439 entries with a true reference), test 8 (267 of 350):
 - Ablation (full, no identifiers, no hierarchy, no post-processing, title only): 1.0000 on valid and test.
   Leave-one-publication-out over 16 manual publications: 1.0000 ± 0.0000.
 - "No match" detection on valid (27.6% of entries have no true reference): precision 0.991, recall 0.901
-  when 25.1% of entries are called "no match".
+  when 25.1% of entries are called "no match". The threshold is read on the same valid entries, so this is
+  optimistic.
+- **Why 1.0**: the candidates are only the arXiv references of the same publication, and title similarity
+  alone already reaches MRR@5 0.994 on the labelled pairs (`f_title_ratio`). The chosen `baseline` reads only
+  `f_arxiv_eq`, `f_doi_eq` and `f_title_tfidf_char`, so "no hierarchy" cannot change it and "no identifiers"
+  still leaves the title score: the ablation says nothing about the features `baseline` does not read.
+- `predictions`: 81,329 rows (one per entry with a true reference), from 3,733 of the 3,773 labelled
+  publications; the other 40 have no entry with a true reference.
 
 ### Running
 Both notebooks only define functions. With `RUN_TEST = True` (the default when a notebook is opened on
