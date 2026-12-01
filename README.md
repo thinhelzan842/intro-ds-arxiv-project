@@ -296,7 +296,7 @@ papers, none of them labelled by hand; a sheet made with another parser is rejec
 |---|---|
 | `selection.csv` | `member, arxiv_id, bib_source, n_entries, n_refs`: the 20 publications labelled by hand |
 | `todo/<member>/<fid>.csv`, `<fid>_refs.csv` | the empty sheets, and every arXiv reference of the publication with its link |
-| `manual/<fid>.csv` | a filled sheet: `ref_arxiv_id` (**empty = no match**), `confidence` (`sure` / `unsure`), `note`, `labeler`, plus the read-only columns of the sheet |
+| `manual/<fid>.csv` | a filled sheet: `ref_arxiv_id` (**`0` or empty = no match**), `confidence` (`sure` / `unsure`), `note`, `labeler`, plus the read-only columns of the sheet |
 | `auto/auto_labels.parquet` | `arxiv_id, citation_key, ref_arxiv_id` (null = no match), `rule`, `score` |
 | `split.json` | `{"seed": 42, "test": {"manual": [4 ids], "auto": [4 ids]}, "valid": {...}}`; every other labelled publication is train |
 | `labels.parquet` | both kinds together (`source` = `manual` / `auto`), read by `22_features` |
@@ -305,7 +305,7 @@ papers, none of them labelled by hand; a sheet made with another parser is rejec
 - A **label is a matched pair** (entry, reference) (teacher's Q&A, Milestone 3 #4): an entry without a
   matching arXiv reference is labelled "no match", but it is not a label for the quotas, has no row in
   `predictions` and is not in the MRR.
-- Each member labels 5 publications of their own ID range: 20–60 entries, at least 10 arXiv references,
+- Each member labels 5 publications of their own ID range: 20–60 entries, at least 30 arXiv references (`MANUAL_POOL`; 10 for the first picks),
   2 of the 5 with `\bibitem` lists and 3 with `.bib` files (`pick_manual`, seed 42). **Every entry** is labelled.
   Ten first picks were replaced (REVTeX lists unreadable before parser 13.9, or fewer than 20 matched pairs),
   so the final set has 11 `.bib` and 9 `\bibitem` publications. The replaced sheets are kept in
@@ -469,7 +469,8 @@ separately in the model results.
 | `logreg` | pointwise `StandardScaler` + `LogisticRegression(class_weight="balanced")`, `C ∈ {0.1, 1, 10}` |
 | `ranker` | listwise `LGBMRanker(objective="lambdarank")`, one group per entry, `num_leaves ∈ {15, 31}`, learning rate 0.05, up to 500 trees with early stopping on valid (fallback `HistGradientBoostingClassifier`) |
 
-- **Sample weights**: a manual entry weighs 1, 3 or 5 times an automatic one (tried in the grid).
+- **Sample weights**: a manual entry weighs 1, 3 or 5 times an automatic one in the `logreg` grid, 1 or 3 in
+  the `ranker` grid.
 - **Model choice**: every configuration gets two scores, the MRR@5 of a 5-fold `GroupKFold` by
   publication on train (a publication is never in both the training and the held-out fold) and the MRR@5
   on valid. We choose the configuration with the best mean of the two, because the 8 valid publications
@@ -501,8 +502,9 @@ publications (318 of 439 entries with a true reference), test 8 (267 of 350):
 | ranker (`num_leaves = 31`, manual weight 3) | 0.99918 | 1.0000 | 1.0000 | 0.7244 / 0.7629 | 343 s |
 
 - All 14 configurations (1 baseline, 9 logreg, 4 ranker) reach valid MRR@5 = 1.0000 (CV 0.99898–0.99998); `baseline` has the best
-  `choice_score` (0.999991) and is the fastest, so it is chosen. Tuning `τ` gives no gain: `tau = None`.
-- Train out-of-fold (3,757 publications, 80,744 entries): MRR@5 0.99998, Hit@1 0.99996, Hit@5 1.0000.
+  `choice_score` (0.999991) and is the fastest, so it is chosen. Tuning `τ` gives no gain: `tau = None`, so the
+  assignment step is off and the final run applies only the arXiv-id rule.
+- Train out-of-fold (3,757 publications, 80,744 entries with a true reference of 158,640): MRR@5 0.99998, Hit@1 0.99996, Hit@5 1.0000.
   Test is 1.0000 for every slice (manual, automatic, `.bib`, `\bibitem`).
 - Ablation (full, no identifiers, no hierarchy, no post-processing, title only): 1.0000 on valid and test.
   Leave-one-publication-out over 16 manual publications: 1.0000 ± 0.0000.
