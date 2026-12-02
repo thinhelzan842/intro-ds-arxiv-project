@@ -16,3 +16,4 @@ references_export.zip
 pipeline.lock
 PROMPT_M2_PIPELINE.md
 hf/
+node_modules\
