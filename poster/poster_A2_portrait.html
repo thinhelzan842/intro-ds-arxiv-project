@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Group 10 — End-to-End Multi-Version arXiv Mining, AST Structuring & Classical Citation Matching (A2/A0 Portrait Poster)</title>
+<style>
+  @page {
+    size: 420mm 594mm;
+    margin: 0;
+  }
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  :root {
+    --navy: #0F2942;
+    --navy-dark: #091B2E;
+    --blue: #1D5B9B;
+    --blue-soft: #EFF6FF;
+    --teal: #0D9488;
+    --teal-soft: #F0FDFA;
+    --amber: #D97706;
+    --amber-soft: #FFFBEB;
+    --coral: #DC2626;
+    --slate-900: #0F172A;
+    --slate-700: #334155;
+    --slate-500: #64748B;
+    --border: #CBD5E1;
+    --canvas: #E8EEF5;
+    --card: #FFFFFF;
+  }
+  html, body {
+    width: 420mm;
+    height: 594mm;
+    background: var(--canvas);
+    font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+    color: var(--slate-900);
+    overflow: hidden;
+  }
+  .poster {
+    width: 420mm;
+    height: 594mm;
+    padding: 5.2mm 6.2mm;
+    display: flex;
+    flex-direction: column;
+    gap: 3.0mm;
+    justify-content: space-between;
+  }
+
+  /* HEADER BANNER */
+  .header {
+    background: linear-gradient(135deg, #091B2E 0%, #0F2942 58%, #164475 100%);
+    color: #FFFFFF;
+    border-radius: 3.0mm;
+    padding: 4.1mm 5.8mm;
+    display: grid;
+    grid-template-columns: 1.60fr 1fr;
+    gap: 4.8mm;
+    align-items: center;
+    border-bottom: 1.2mm solid #14B8A6;
+    box-shadow: 0 1mm 2.8mm rgba(9, 27, 46, 0.16);
+  }
+  .course-tag {
+    display: inline-block;
+    font-size: 9.0pt;
+    font-weight: 700;
+    letter-spacing: 0.9px;
+    text-transform: uppercase;
+    color: #5EEAD4;
+    margin-bottom: 1.0mm;
+  }
+  .header h1 {
+    font-size: 21.0pt;
+    line-height: 1.15;
+    font-weight: 800;
+    letter-spacing: -0.3px;
+    margin-bottom: 1.5mm;
+  }
+  .authors {
+    font-size: 10.0pt;
+    color: #E2E8F0;
+    font-weight: 600;
+    line-height: 1.32;
+  }
+  .authors strong { color: #FFFFFF; }
+  .links-bar {
+    margin-top: 1.3mm;
+    font-size: 8.3pt;
+    color: #BAE6FD;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2.2mm;
+  }
+  .links-bar span {
+    background: rgba(255, 255, 255, 0.11);
+    border: 0.25mm solid rgba(255, 255, 255, 0.22);
+    padding: 0.5mm 2.0mm;
+    border-radius: 1.3mm;
+    font-family: Consolas, "Courier New", monospace;
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2.0mm;
+  }
+  .kpi-box {
+    background: rgba(255, 255, 255, 0.09);
+    border: 0.3mm solid rgba(94, 234, 212, 0.38);
+    border-radius: 2.0mm;
+    padding: 1.9mm 2.8mm;
+    text-align: center;
+  }
+  .kpi-val {
+    font-size: 16.0pt;
+    font-weight: 800;
+    color: #5EEAD4;
+    line-height: 1.1;
+  }
+  .kpi-lbl {
+    font-size: 8.0pt;
+    color: #E2E8F0;
+    margin-top: 0.4mm;
+    font-weight: 600;
+  }
+
+  /* GRID ROWS */
+  .row-2col-equal {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 3.1mm;
+  }
+  .row-m1-m2 {
+    display: grid;
+    grid-template-columns: 0.55fr 1fr;
+    gap: 3.1mm;
+  }
+
+  /* CARDS */
+  .card {
+    background: var(--card);
+    border-radius: 2.4mm;
+    border: 0.32mm solid var(--border);
+    box-shadow: 0 0.5mm 1.6mm rgba(15, 23, 42, 0.05);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .card.priority-high {
+    border-color: #93C5FD;
+  }
+  .card.priority-vhigh {
+    border: 0.55mm solid #0D9488;
+    box-shadow: 0 0.8mm 2.4mm rgba(13, 148, 136, 0.10);
+  }
+  .card-hdr {
+    background: var(--navy);
+    color: #FFFFFF;
+    padding: 1.5mm 3.4mm;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .card.priority-high .card-hdr {
+    background: linear-gradient(90deg, #0F2942 0%, #1D5B9B 100%);
+  }
+  .card.priority-vhigh .card-hdr {
+    background: linear-gradient(90deg, #091B2E 0%, #0F5156 55%, #0D9488 100%);
+  }
+  .card-hdr-left {
+    display: flex;
+    align-items: center;
+    gap: 2.0mm;
+  }
+  .sec-num {
+    background: rgba(255, 255, 255, 0.18);
+    color: #FFFFFF;
+    font-size: 8.5pt;
+    font-weight: 800;
+    padding: 0.35mm 1.7mm;
+    border-radius: 1.1mm;
+    letter-spacing: 0.4px;
+  }
+  .card-title {
+    font-size: 11.8pt;
+    font-weight: 800;
+    letter-spacing: 0.15px;
+  }
+  .card-badge {
+    font-size: 7.6pt;
+    font-weight: 700;
+    padding: 0.35mm 1.9mm;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.16);
+    color: #E2E8F0;
+    text-transform: uppercase;
+    letter-spacing: 0.45px;
+  }
+  .card.priority-vhigh .card-badge {
+    background: #FEF3C7;
+    color: #92400E;
+  }
+  .card-body {
+    padding: 2.3mm 3.4mm;
+    font-size: 8.85pt;
+    line-height: 1.32;
+    color: var(--slate-900);
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1.8mm;
+  }
+
+  /* TYPOGRAPHY & LISTS */
+  p { color: var(--slate-700); }
+  ul.tight {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 1.05mm;
+  }
+  ul.tight li {
+    position: relative;
+    padding-left: 3.1mm;
+    color: var(--slate-700);
+  }
+  ul.tight li::before {
+    content: "▸";
+    position: absolute;
+    left: 0;
+    top: 0;
+    color: var(--teal);
+    font-weight: 900;
+  }
+  ul.tight li strong { color: var(--slate-900); }
+  code {
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 8.1pt;
+    background: #F1F5F9;
+    color: #0F2942;
+    padding: 0.12mm 1.0mm;
+    border-radius: 0.8mm;
+    border: 0.2mm solid #E2E8F0;
+  }
+
+  /* PIPELINE STRIP */
+  .pipeline-flow {
+    display: grid;
+    grid-template-columns: 1fr 5.5mm 1.12fr 5.5mm 1.18fr 5.5mm 0.90fr;
+    align-items: stretch;
+    gap: 0.9mm;
+  }
+  .pipe-stage {
+    border-radius: 1.9mm;
+    padding: 1.9mm 2.6mm;
+    border: 0.35mm solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 0.8mm;
+  }
+  .pipe-m1 { background: #F0F9FF; border-color: #7DD3FC; }
+  .pipe-m2 { background: #EFF6FF; border-color: #93C5FD; }
+  .pipe-m3 { background: #F0FDFA; border-color: #5EEAD4; }
+  .pipe-hf { background: #FFFBEB; border-color: #FCD34D; }
+  .pipe-hdr {
+    font-size: 9.2pt;
+    font-weight: 800;
+    color: var(--navy);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .pipe-sub {
+    font-size: 8.0pt;
+    color: var(--slate-700);
+    line-height: 1.26;
+  }
+  .pipe-contract {
+    margin-top: auto;
+    padding-top: 0.7mm;
+    border-top: 0.25mm dashed #CBD5E1;
+    font-size: 7.7pt;
+    font-weight: 700;
+    color: var(--blue);
+  }
+  .pipe-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14pt;
+    font-weight: 900;
+    color: var(--teal);
+  }
+
+  /* TABLES */
+  table.clean {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 8.1pt;
+  }
+  table.clean th {
+    background: #F1F5F9;
+    color: var(--navy);
+    font-weight: 800;
+    text-align: left;
+    padding: 0.95mm 1.6mm;
+    border-bottom: 0.4mm solid #94A3B8;
+  }
+  table.clean td {
+    padding: 0.85mm 1.6mm;
+    border-bottom: 0.22mm solid #E2E8F0;
+    color: var(--slate-700);
+    vertical-align: top;
+  }
+  table.clean tr:last-child td { border-bottom: none; }
+  table.clean tr.highlight-row td {
+    background: #F0FDFA;
+    color: #0F172A;
+    font-weight: 700;
+  }
+  .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  /* SUB-LAYOUTS */
+  .split-2 {
+    display: grid;
+    grid-template-columns: 0.95fr 1.05fr;
+    gap: 3.3mm;
+    align-items: center;
+  }
+  .split-feat {
+    display: grid;
+    grid-template-columns: 0.94fr 1.06fr;
+    gap: 3.3mm;
+    align-items: stretch;
+  }
+  .split-model {
+    display: grid;
+    grid-template-columns: 0.96fr 1.04fr;
+    gap: 3.3mm;
+    align-items: stretch;
+  }
+  .fig-wrap {
+    background: #FFFFFF;
+    border: 0.25mm solid #E2E8F0;
+    border-radius: 1.6mm;
+    padding: 1.0mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .fig-wrap img {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+  .fig-cap {
+    font-size: 7.6pt;
+    color: var(--slate-500);
+    margin-top: 0.6mm;
+    text-align: center;
+    font-weight: 600;
+  }
+
+  /* CALLOUTS & STAT GRIDS */
+  .callout {
+    background: var(--teal-soft);
+    border-left: 1.0mm solid var(--teal);
+    padding: 1.35mm 2.2mm;
+    border-radius: 0 1.3mm 1.3mm 0;
+    font-size: 8.25pt;
+    color: var(--slate-900);
+    line-height: 1.28;
+  }
+  .callout.amber {
+    background: var(--amber-soft);
+    border-left-color: var(--amber);
+  }
+  .mini-stat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1.4mm;
+  }
+  .mini-stat {
+    background: #F8FAFC;
+    border: 0.25mm solid #CBD5E1;
+    border-radius: 1.4mm;
+    padding: 1.15mm 1.6mm;
+    text-align: center;
+  }
+  .mini-stat .v {
+    font-size: 10.8pt;
+    font-weight: 800;
+    color: var(--blue);
+    line-height: 1.1;
+  }
+  .mini-stat .l {
+    font-size: 7.3pt;
+    color: var(--slate-500);
+    font-weight: 600;
+    margin-top: 0.25mm;
+  }
+  .m2-steps {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 1.4mm;
+  }
+  .m2-box {
+    background: #F8FAFC;
+    border: 0.25mm solid #CBD5E1;
+    border-left: 0.9mm solid var(--blue);
+    border-radius: 1.2mm;
+    padding: 1.2mm 1.9mm;
+    font-size: 8.0pt;
+    line-height: 1.25;
+  }
+  .m2-box strong { color: var(--navy); }
+</style>
+</head>
+<body>
+<div class="poster">
+
+  <!-- HEADER -->
+  <header class="header">
+    <div>
+      <div class="course-tag">VNU-HCMUS · Faculty of Information Technology · Introduction to Data Science</div>
+      <h1>End-to-End Multi-Version arXiv Mining, AST Structuring &amp; Classical Citation Matching</h1>
+      <div class="authors">
+        <strong>Group 10:</strong>
+        La Anh Hào (24127361) · Võ Nguyễn Vân Anh (24127016) · Lưu Minh Quân (24127223) · Phạm Tấn Nhật Thịnh (24127244)
+      </div>
+      <div class="links-bar">
+        <span>GitHub: thinhelzan842/intro-ds-arxiv-project</span>
+        <span>Report: harkone22-12.github.io/Arxiv-report</span>
+        <span>HF Datasets: 4 Public Repos × 6 Sharded Parquet Tables</span>
+      </div>
+    </div>
+    <div class="kpi-grid">
+      <div class="kpi-box">
+        <div class="kpi-val">20,000</div>
+        <div class="kpi-lbl">Assigned Papers (27,035 Versions)</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-val">99.97%</div>
+        <div class="kpi-lbl">LaTeX Versions Parsed to Tree (13.9)</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-val">766K × 384K</div>
+        <div class="kpi-lbl">Unified BibTeX vs. arXiv References</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-val">1.0000</div>
+        <div class="kpi-lbl">Test MRR@5 (23/23 Checks PASS)</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- TIER 1: ABSTRACT & INTRODUCTION (Priority: Medium) -->
+  <section class="row-2col-equal">
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-hdr-left"><span class="sec-num">01</span><span class="card-title">Abstract</span></div>
+        <span class="card-badge">Overview &amp; Contributions</span>
+      </div>
+      <div class="card-body">
+        <p>We build a reproducible, CPU-only pipeline over <strong>20,000 arXiv papers</strong> (4 member ID ranges) that crawls multi-version LaTeX packages and Semantic Scholar citation graphs, parses documents into deduplicated hierarchy trees and unified BibTeX tables, and resolves citations via classical Learning-to-Rank (LTR).</p>
+        <ul class="tight">
+          <li><strong>M1 Rate-Limit-Overlapping Crawler:</strong> Hides multi-threaded unpacking &amp; <code>.tex/.bib</code> pruning (<strong>−96.3% disk</strong>) behind arXiv's 3s polite wait while batch-fetching S2 references in parallel.</li>
+          <li><strong>M2 Deterministic Lexical-AST &amp; Union-Find (<code>13.9</code>):</strong> Custom TeX brace/regex tree parser, math-safe normalizer, REVTeX/6-layout <code>\bibitem</code> converter, and incremental <code>CARRY_OVER</code> (<strong>99.97%</strong> TeX parsed, 0.75s/paper).</li>
+          <li><strong>M3 Classical LTR Matching:</strong> 25 features across <strong>4.82M candidate pairs</strong> reach <strong>Test MRR@5 = 1.0000</strong>; score thresholding solves nil-reference detection at <strong>P = 0.991, R = 0.901</strong>.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-hdr-left"><span class="sec-num">02</span><span class="card-title">Introduction</span></div>
+        <span class="card-badge">Context &amp; Objectives</span>
+      </div>
+      <div class="card-body">
+        <p>arXiv papers evolve across up to 9 LaTeX revisions and cite literature via heterogeneous <code>.bib</code> files, compiled REVTeX macros, or free-text <code>\bibitem</code> strings that omit arXiv IDs, abbreviate authors (<em>et al.</em>), or shift preprint-to-journal years.</p>
+        <ul class="tight">
+          <li><strong>Problem Formulation:</strong> For each publication, link <em>m</em> unified BibTeX entries to <em>n</em> arXiv-keyed Semantic Scholar references as an <strong><em>m × n</em> candidate ranking problem</strong> scored by <strong>MRR@5</strong>.</li>
+          <li><strong>Engineering Under Open Methodology &amp; Strict I/O:</strong> While table schemas are fixed across M1–M3, we design custom pipelined I/O, fault-tolerant lexical-AST parsing (instead of brittle grammars or slow SLMs), 2D matrix features, and classical rankers (<strong>no LLMs or pretrained embeddings</strong>).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- TIER 2: OVERALL PIPELINE (Priority: Medium) -->
+  <section class="card">
+    <div class="card-hdr">
+      <div class="card-hdr-left"><span class="sec-num">03</span><span class="card-title">Overall Pipeline</span></div>
+      <span class="card-badge">End-to-End Milestone Integration</span>
+    </div>
+    <div class="card-body" style="padding: 2.0mm 3.4mm;">
+      <div class="pipeline-flow">
+        <div class="pipe-stage pipe-m1">
+          <div class="pipe-hdr"><span>Milestone 1 · Crawling</span><code>01–09</code></div>
+          <div class="pipe-sub">arXiv API batch discovery (100 IDs/req) + <code>export.arxiv.org</code> stream + 2 extraction threads + parallel S2 batch API (100 papers/req).</div>
+          <div class="pipe-contract">Out: raw .tex/.bib · papers (20K) · references (383.6K)</div>
+        </div>
+        <div class="pipe-arrow">➔</div>
+        <div class="pipe-stage pipe-m2">
+          <div class="pipe-hdr"><span>Milestone 2 · AST &amp; BibTeX</span><code>10–16</code></div>
+          <div class="pipe-sub">Root &amp; <code>\input</code> inline → <code>.bib</code> / REVTeX / <code>\bibitem</code> → 5-rule Union-Find dedup → <code>rename_cites</code> → math-safe tree &amp; element dedup.</div>
+          <div class="pipe-contract">Locked 13.9: elements (10.0M) · hierarchy · bibtex (766.4K)</div>
+        </div>
+        <div class="pipe-arrow">➔</div>
+        <div class="pipe-stage pipe-m3">
+          <div class="pipe-hdr"><span>Milestone 3 · LTR Matching</span><code>20–25</code></div>
+          <div class="pipe-sub">Build <em>m×n</em> matrices (15,040 eligible pubs) → 20 blind manual + 3,753 cascade auto-labels → 25 classical features (4.82M pairs) → LTR + Hungarian.</div>
+          <div class="pipe-contract">Out: predictions.parquet (top-5) · 23/23 QA PASS</div>
+        </div>
+        <div class="pipe-arrow">➔</div>
+        <div class="pipe-stage pipe-hf">
+          <div class="pipe-hdr"><span>HF Release</span><code>26</code></div>
+          <div class="pipe-sub">Sharded Parquet export strictly partitioned by member ID range (5,000 papers × 6 tables), verified via streaming reload.</div>
+          <div class="pipe-contract">4 Public Datasets on Hugging Face</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TIER 3: M1 (Medium) + M2 (High) -->
+  <section class="row-m1-m2">
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-hdr-left"><span class="sec-num">04</span><span class="card-title">Data Acquisition &amp; Processing</span></div>
+        <span class="card-badge">M1 · Crawling</span>
+      </div>
+      <div class="card-body">
+        <ul class="tight">
+          <li><strong>Why Pipelining Over IP Rotation:</strong> Respects arXiv's <code>≥3.0s</code> ToS on <code>export.arxiv.org</code> while hiding archive unpacking &amp; <code>.tex/.bib</code> filtering inside 2 worker threads—each version costs <code>max(3s, transfer)</code>.</li>
+          <li><strong>Parallel S2 Batch Thread:</strong> Independent daemon queries Semantic Scholar <code>/paper/batch</code> (100 IDs/call), finishing well ahead of source downloads.</li>
+          <li><strong>Resumable &amp; Audited:</strong> Append-only <code>receipts.jsonl</code> across 30 Colab sessions (~53h); <code>09_repair</code> re-fetched 1,273 unsynced Drive versions cleanly.</li>
+          <li><strong>46 Offline Tests &amp; Live Profiling:</strong> Background <code>psutil</code> 5s RSS daemon &amp; byte-level archive auditing verify zero duplicate queries on resume.</li>
+        </ul>
+        <div class="mini-stat-grid">
+          <div class="mini-stat"><div class="v">99.53%</div><div class="l">Source Scrape Rate</div></div>
+          <div class="mini-stat"><div class="v">−96.3%</div><div class="l">6.48 → 0.24 MB/paper</div></div>
+          <div class="mini-stat"><div class="v">99.94%</div><div class="l">S2 Refs (36.2/paper)</div></div>
+          <div class="mini-stat"><div class="v">19.19</div><div class="l">arXiv Refs / Paper</div></div>
+          <div class="mini-stat"><div class="v">9.49 s</div><div class="l">End-to-End / Paper</div></div>
+          <div class="mini-stat"><div class="v">1.11 GB</div><div class="l">Peak RSS (5.1 GB Disk)</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card priority-high">
+      <div class="card-hdr">
+        <div class="card-hdr-left"><span class="sec-num">05</span><span class="card-title">LaTeX Parsing &amp; Document Structuring</span></div>
+        <span class="card-badge">M2 · High Priority</span>
+      </div>
+      <div class="card-body">
+        <div class="m2-steps">
+          <div class="m2-box"><strong>1. Lexical-AST Over SLMs/Grammars (<code>10</code>):</strong> Custom regex + brace-balanced tree builder survives malformed TeX on CPU (<strong>0.75s/paper</strong>, 6 workers, 600s worker watchdog) into 12 node kinds.</div>
+          <div class="m2-box"><strong>2. Math-Safe Macro &amp; Text Normalizer (<code>11</code>):</strong> Left-to-right <code>_math_segments</code> shields <code>$...$/\[...\]</code> from text rules; v13.8 fixed nested macro cuts (lost <code>\begin{document}</code>: <strong>231 → 0</strong>).</div>
+          <div class="m2-box"><strong>3. Custom <code>.bib</code> &amp; REVTeX Parser (<code>12</code>):</strong> Stdlib <code>.bib</code> parser (cited keys only) + 6-layout regex &amp; direct REVTeX <code>\bibinfo</code> reader (v13.9 cut macro-polluted entries on 190 papers: <strong>10,727 → 0</strong>).</div>
+          <div class="m2-box"><strong>4. Union-Find Dedup &amp; <code>CARRY_OVER</code> (<code>12–15</code>):</strong> 5-rule BibTeX Union-Find + single-pass per-version <code>rename_cites</code> before element dedup (<strong>10.0M elements, −22%</strong>); selective <code>CARRY_OVER</code> verified on 300-paper invariants.</div>
+        </div>
+        <div class="fig-wrap">
+          <img src="figures/fig1_m2_dedup_bib.png" alt="M2 Bibliography Sources and Deduplication" />
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TIER 4: CITATION MATCHING & LABELING (High Priority) -->
+  <section class="card priority-high">
+    <div class="card-hdr">
+      <div class="card-hdr-left"><span class="sec-num">06</span><span class="card-title">Citation Matching &amp; Labeling</span></div>
+      <span class="card-badge">M3 · Ground Truth &amp; Auto-Matcher (High Priority)</span>
+    </div>
+    <div class="card-body">
+      <div class="split-2">
+        <div style="display:flex; flex-direction:column; gap:1.6mm;">
+          <ul class="tight">
+            <li><strong>Blind Manual Protocol (20 Pubs = 5/Member):</strong> Stratified <code>11 .bib + 9 \bibitem</code> sheets (807 entries → <strong>628 matched pairs</strong>, ≥21/pub vs. 400 group quota; 22.2% nil; 1 <code>unsure</code>). Sheets show 3 title hints with <em>auto-labels hidden</em> for unbiased validation, plus auto-repair for spreadsheet float/date corruption (<code>2504.1 → 2504.10000</code>).</li>
+            <li><strong>5-Rule Priority Auto-Cascade:</strong> First rule firing wins: (1) explicit <code>arxiv</code> ID (mismatching ID forces nil) → (2) normalized <code>doi</code> → (3) unique <code>title_exact</code> (≥3 tokens) → (4) <code>title_fuzzy ≥ 80</code> + first-author/±1yr check → (5) 1-to-1 conflict resolution. Tuned <strong>only on 12 train manual pubs</strong>; labels <strong>3,753 non-manual pubs (18.8% corpus; 17.6–20.3%/member)</strong>.</li>
+          </ul>
+          <table class="clean">
+            <thead>
+              <tr><th>Split (k = 4, Seed 42)</th><th class="num">Manual Pubs</th><th class="num">Auto Pubs</th><th class="num">Labelled Entries</th><th class="num">Matched Pairs (Q)</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Train</strong></td><td class="num">12</td><td class="num">3,745</td><td class="num">158,640</td><td class="num">80,744</td></tr>
+              <tr><td><strong>Valid</strong></td><td class="num">4</td><td class="num">4</td><td class="num">439</td><td class="num">318</td></tr>
+              <tr class="highlight-row"><td><strong>Test (Held-Out)</strong></td><td class="num">4</td><td class="num">4</td><td class="num">350</td><td class="num">267</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="fig-wrap">
+          <img src="figures/fig2_m3_labeling.png" alt="M3 Auto-Labeling Rule Cascade and Validation" />
+          <div class="fig-cap">Held-out 8 unseen manual pubs: Precision = 1.0000, Recall = 0.9925, F1 = 0.9963 (0 false positives across all 20 manual sheets).</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TIER 5: FEATURE ENGINEERING & ANALYSIS (VERY HIGH PRIORITY - SPOTLIGHT 1) -->
+  <section class="card priority-vhigh">
+    <div class="card-hdr">
+      <div class="card-hdr-left"><span class="sec-num">07</span><span class="card-title">Feature Engineering &amp; Analysis</span></div>
+      <span class="card-badge">★ Core Focus · Very High Priority</span>
+    </div>
+    <div class="card-body">
+      <div class="split-feat">
+        <div style="display:flex; flex-direction:column; justify-content:space-between; gap:1.5mm;">
+          <p>Computed on the full <strong><em>m × n</em> matrix</strong> of each publication (<strong>4,821,691 candidate pairs</strong>, 1.69% positive) before slicing labelled queries, preserving full row/column ranks. Corpus-wide char/word TF-IDF is fitted unsupervised (no pretrained models).</p>
+          <table class="clean">
+            <thead>
+              <tr><th>Group (#)</th><th>Engineered Signals</th><th>Rationale &amp; Empirical Evidence</th></tr>
+            </thead>
+            <tbody>
+              <tr class="highlight-row"><td><strong>Identifier (3)</strong></td><td><code>f_arxiv_eq</code>, <code>f_doi_eq</code>, <code>f_has_arxiv_hint</code></td><td>24.8% entries carry arXiv ID; 37.0% true pairs match with <strong>0% false positives</strong>; hint flag activates counter-evidence.</td></tr>
+              <tr><td><strong>Title Sim. (5)</strong></td><td><code>tfidf_char</code> (3–5g), <code>jaccard</code>, <code>ratio</code>, <code>partial</code>, <code>len_diff</code></td><td>AUCs <strong>0.980–0.996</strong>; char n-grams survive residual TeX/typos; <code>partial</code> handles dropped subtitles.</td></tr>
+              <tr><td><strong>Authors (4)</strong></td><td><code>first_surname_eq</code>, <code>surname_jaccard</code>, <code>author_cover</code>, <code>n_diff</code></td><td>AUCs <strong>0.856–0.990</strong>; folds particles (<code>van der Waals → waals</code>); <code>author_cover</code> handles <em>et al.</em> cuts.</td></tr>
+              <tr><td><strong>Year/Venue (4)</strong></td><td><code>year_diff</code>, <code>year_missing</code>, <code>venue_arxiv</code>, <code>venue_sim</code></td><td>Captures 0–1 yr preprint-to-journal lag (0.51y vs 6.60y, AUC 0.861); venue token-set AUC 0.784.</td></tr>
+              <tr class="highlight-row"><td><strong>Fallback (1)</strong></td><td><code>f_raw_tfidf</code> (raw entry vs. ref title+authors)</td><td><strong>#1 single feature (AUC 0.998, MRR@5 0.996):</strong> rescues 3.9% of <code>\bibitem</code> items lacking a separate title.</td></tr>
+              <tr><td><strong>Context (5)</strong></td><td><code>title_rank_in_row</code>, <code>gap_to_best</code>, <code>margin</code>, <code>col_rank</code>, <code>n_cands</code></td><td><code>col_rank</code> hits <strong>AUC 0.997</strong> (mutual best match); 6 <code>row_constant</code> features calibrate tree/linear confidence.</td></tr>
+              <tr><td><strong>M2 Tree (2) + Pos (1)</strong></td><td><code>f_ctx_tfidf</code>, <code>f_n_cites</code> · <s><code>f_pos_diff</code></s></td><td>M2 citing sentences give 3.4× signal boost (AUC 0.760); <code>f_pos_diff</code> dropped (<strong>AUC 0.514 &lt; 0.55</strong>).</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="display:flex; flex-direction:column; justify-content:space-between; gap:1.4mm;">
+          <div class="fig-wrap">
+            <img src="figures/fig3_m3_features.png" alt="All 16 Rankable Features by AUC and Class Separation" />
+          </div>
+          <div class="callout">
+            <strong>Empirical Takeaway:</strong> Combining <code>f_raw_tfidf</code> (AUC 0.998) for unparsed <code>\bibitem</code> strings with 2D matrix competition (<code>f_col_rank</code> AUC 0.997) and deterministic identifiers eliminates failure modes across both structured <code>.bib</code> and noisy physics/math bibliographies.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TIER 6: MODELING & EVALUATION (VERY HIGH PRIORITY - SPOTLIGHT 2) -->
+  <section class="card priority-vhigh">
+    <div class="card-hdr">
+      <div class="card-hdr-left"><span class="sec-num">08</span><span class="card-title">Modeling &amp; Evaluation</span></div>
+      <span class="card-badge">★ Core Focus · Very High Priority</span>
+    </div>
+    <div class="card-body">
+      <div class="split-model">
+        <div style="display:flex; flex-direction:column; justify-content:space-between; gap:1.5mm;">
+          <ul class="tight">
+            <li><strong>14 Classical Configs &amp; Leak-Free Selection:</strong> Evaluated rule <code>Baseline</code>, pointwise <code>LogisticRegression</code> (<code>C ∈ {0.1,1,10}</code>, median+missing flags), and listwise <code>LGBMRanker</code> (<code>LambdaRank</code>, <code>leaves ∈ {15,31}</code>, native NaN) over manual weights <code>{1,3,5}</code>. Selected by mean of <strong>5-fold Publication <code>GroupKFold</code> CV</strong> + Valid MRR@5; train predictions are out-of-fold.</li>
+            <li><strong>2-Stage Post-Processing:</strong> (1) Pin <code>f_arxiv_eq = 1</code> to rank 1; (2) Paper-level <strong>1-to-1 Hungarian assignment</strong> (<code>linear_sum_assignment</code>) promoting globally optimal pairs ≥ <code>τ ×</code> row max.</li>
+          </ul>
+          <table class="clean">
+            <thead>
+              <tr><th>Model Family (Best Config)</th><th class="num">5-Fold CV</th><th class="num">Valid (skip)</th><th class="num">Test (skip)</th><th class="num">Valid / Test (zero)</th><th class="num">Time</th></tr>
+            </thead>
+            <tbody>
+              <tr class="highlight-row"><td><strong>Baseline [Chosen]</strong> (<code>10·arXiv+3·DOI+TFIDF</code>)</td><td class="num">0.99998</td><td class="num"><strong>1.0000</strong></td><td class="num"><strong>1.0000</strong></td><td class="num">0.7244 / 0.7629</td><td class="num"><strong>31.8 s</strong></td></tr>
+              <tr><td><strong>Pointwise LogReg</strong> (<code>C=0.1, w_man=1</code>)</td><td class="num">0.99998</td><td class="num">1.0000</td><td class="num">1.0000</td><td class="num">0.7244 / 0.7629</td><td class="num">244.0 s</td></tr>
+              <tr><td><strong>Listwise LGBMRanker</strong> (<code>leaves=31, w_man=3</code>)</td><td class="num">0.99918</td><td class="num">1.0000</td><td class="num">1.0000</td><td class="num">0.7244 / 0.7629</td><td class="num">343.0 s</td></tr>
+            </tbody>
+          </table>
+          <div class="callout amber">
+            <strong>Why MRR@5 Saturates &amp; The Hardest Frontier:</strong> With ~19.2 candidates/paper, matched entries almost always share an ID, DOI, or verbatim title—so all 5 ablations (incl. Title-Only) &amp; 16-pub LOPO hit <strong>1.0000 ± 0.0000</strong> (OOF Train: <strong>0.99998</strong>). The real challenge is rejecting the <strong>27.6% unmatched entries</strong> (books, web links, non-arXiv works), where flagging the bottom 25.1% top-scores achieves <strong>0.991 Precision &amp; 0.901 Recall</strong>.
+          </div>
+        </div>
+        <div class="fig-wrap">
+          <img src="figures/fig4_m3_models.png" alt="Model Runtime Comparison and No-Match Precision-Recall Curve" />
+          <div class="fig-cap">All 14 configs reach Test MRR@5 = 1.0000 across manual, auto, .bib, and \bibitem slices; Baseline wins choice_score (0.999991) at 10.8× faster runtime.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TIER 7: CONCLUSION (Priority: Medium) -->
+  <section class="card">
+    <div class="card-hdr">
+      <div class="card-hdr-left"><span class="sec-num">09</span><span class="card-title">Conclusion</span></div>
+      <span class="card-badge">Contributions &amp; Limitations</span>
+    </div>
+    <div class="card-body" style="padding: 2.0mm 3.4mm;">
+      <div class="row-2col-equal">
+        <div>
+          <ul class="tight">
+            <li><strong>Standout Methodological Contributions:</strong> (1) Polite pipelined crawler cutting storage by <strong>96.3%</strong> across 27,035 versions; (2) Deterministic CPU lexical-AST &amp; REVTeX/<code>\bibitem</code> Union-Find parser <code>13.9</code> parsing <strong>99.97%</strong> of TeX versions; (3) Zero-FP auto-labeler (P = 1.000) + 25-feature LTR passing <strong>23/23 QA checks</strong> across 4 public HF datasets.</li>
+          </ul>
+        </div>
+        <div>
+          <ul class="tight">
+            <li><strong>Honest Limitations &amp; Future Work:</strong> (1) M1's <code>.tex/.bib</code>-only rule leaves <strong>2,231 (8.7%) <code>missing_bbl</code></strong> versions without bibliography rows (~2h targeted <code>.bbl</code> re-crawl); (2) MRR@5 saturates on 8 test papers (~20 cands/paper); (3) ~25% nil-reference citations lie outside official MRR (current recall <strong>0.901</strong>).</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

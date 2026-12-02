@@ -1,0 +1,9 @@
+{
+  "name": "arxiv-poster-group10",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "jszip": "^3.10.1",
+    "pptxgenjs": "^3.12.0"
+  }
+}
