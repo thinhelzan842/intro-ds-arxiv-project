@@ -17,3 +17,4 @@ pipeline.lock
 PROMPT_M2_PIPELINE.md
 hf/
 poster\node_modules\
+poster/node_modules/
